@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陳宥呈的多功能儀表板</title>
+    <style>
+        /* --- 全局設定 --- */
+        body {
+            background-color: #007bff; /* 預設藍色背景 (番茄鐘需求) */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s;
+        }
+
+        /* --- 個人資料區 --- */
+        .personal-info {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+            background-color: rgba(0, 0, 0, 0.1);
+            padding: 15px 40px;
+            border-radius: 50px;
+        }
+        .personal-info h2 { margin: 0; font-size: 1.5rem; }
+        .personal-info p { margin: 5px 0 0; font-size: 1rem; opacity: 0.9; }
+
+        /* --- 區塊通用樣式 (白色卡片) --- */
+        .card {
+            background-color: white;
+            border-radius: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px;
+            width: 100%;
+            max-width: 500px; /* 限制最大寬度 */
+        }
+
+        /* --- 1. 番茄鐘專用樣式 --- */
+        #tomato-clock {
+            /* 需求：番茄鐘大小 500x500 (但為了手機相容，我們設 max-width) */
+            height: auto;
+            min-height: 400px; 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #timer-display {
+            font-size: 80px;
+            color: #333;
+            margin: 20px 0;
+            font-weight: bold;
+            font-variant-numeric: tabular-nums; /* 讓數字寬度固定，不會跳動 */
+        }
+
+        .input-group input {
+            width: 60px;
+            padding: 5px;
+            font-size: 18px;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .btn-group button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 5px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            transition: opacity 0.2s;
+        }
+        .btn-group button:hover { opacity: 0.9; }
+
+        #btn-set { background-color: #6c757d; }
+        #btn-start { background-color: #28a745; }
+        #btn-clear { background-color: #dc3545; }
+
+        /* 番茄鐘特效 */
+        .urgent {
+            animation: blinkText 1s infinite;
+            color: #d9534f !important;
+        }
+        @keyframes blinkText {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+        
+        .time-up-background {
+            animation: flashBackground 0.5s infinite;
+        }
+        @keyframes flashBackground {
+            0% { background-color: #FFFFE0; } /* 淺黃 */
+            50% { background-color: #4B3621; } /* 深咖啡 */
+            100% { background-color: #FFFFE0; }
+        }
+
+        /* --- 2. 氣象站專用樣式 --- */
+        .weather-search {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .weather-search input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+        }
+        .weather-search button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .current-weather {
+            border-bottom: 1px dashed #ddd;
+            padding-bottom: 15px;
+            margin-bottom: 15px;
+        }
+        .temp-big { font-size: 3rem; font-weight: bold; color: #333; margin: 10px 0; }
+        .city-name { font-size: 1.5rem; color: #555; font-weight: bold; }
+        
+        .forecast-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr); /* 5天並排 */
+            gap: 5px;
+        }
+        .forecast-item {
+            background-color: #f8f9fa;
+            padding: 5px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+        }
+        .loading { display: none; color: #888; font-style: italic; margin-bottom: 10px;}
+
+    </style>
+</head>
+<body>
+
+    <div class="personal-info">
+        <h2>姓名：陳宥呈</h2>
+        <p>學號：41318143 ｜ 日期：2025/12/29</p>
+    </div>
+
+    <div class="card" id="tomato-clock">
+        <h3 style="margin-top:0; color:#555;">🍅 番茄鐘計時器</h3>
+        
+        <div class="input-group">
+            <input type="number" id="input-min" placeholder="分" min="0" max="99" value="25"> :
+            <input type="number" id="input-sec" placeholder="秒" min="0" max="59" value="00">
+            <div class="btn-group" style="display:inline-block;">
+                <button id="btn-set" onclick="setTimer()">設定</button>
+            </div>
+        </div>
+
+        <div id="timer-display">25:00</div>
+
+        <div class="btn-group">
+            <button id="btn-start" onclick="startTimer()">開始計時</button>
+            <button id="btn-clear" onclick="clearTimer()">清除/重置</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0; color:#555;">🌤️ 即時氣象站</h3>
+        
+        <div class="weather-search">
+            <input type="text" id="cityInput" placeholder="輸入城市 (如 Taipei)" value="Taipei">
+            <button onclick="getWeather()">查詢</button>
+        </div>
+        
+        <div id="loadingText" class="loading">連線衛星中...</div>
+
+        <div class="current-weather" id="currentSection" style="display:none;">
+            <div class="city-name" id="displayCity">Taipei</div>
+            <div class="temp-big"><span id="currentTemp">25</span>°C</div>
+            <div>
+                <span id="currentIcon" style="font-size:2rem;">☀️</span>
+                <span id="currentDesc">晴朗</span>
+            </div>
+        </div>
+
+        <div class="forecast-grid" id="forecastGrid"></div>
+    </div>
+
+    <script>
+        // ==========================
+        //  PART A: 番茄鐘邏輯
+        // ==========================
+        let timerInterval;
+        let totalSeconds = 1500;
+        let isRunning = false;
+        
+        const display = document.getElementById('timer-display');
+        const body = document.body;
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            display.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function setTimer() {
+            stopTimerLogic();
+            resetTimerStyles();
+            let min = parseInt(document.getElementById('input-min').value) || 0;
+            let sec = parseInt(document.getElementById('input-sec').value) || 0;
+            if (min > 99) min = 99;
+            if (sec > 59) sec = 59;
+            totalSeconds = min * 60 + sec;
+            updateTimerDisplay();
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            if (totalSeconds <= 0) return;
+            isRunning = true;
+            timerInterval = setInterval(() => {
+                if (totalSeconds > 0) {
+                    totalSeconds--;
+                    updateTimerDisplay();
+                    checkTimerUrgency();
+                } else {
+                    timerTimeIsUp();
+                }
+            }, 1000);
+        }
+
+        function stopTimerLogic() {
+            clearInterval(timerInterval);
+            isRunning = false;
+        }
+
+        function clearTimer() {
+            stopTimerLogic();
+            resetTimerStyles();
+            setTimer(); 
+        }
+
+        function checkTimerUrgency() {
+            // 剩餘 3 分鐘 (180秒)
+            if (totalSeconds <= 180 && totalSeconds > 0) {
+                display.classList.add('urgent');
+            } else {
+                display.classList.remove('urgent');
+            }
+        }
+
+        function timerTimeIsUp() {
+            stopTimerLogic();
+            display.textContent = "00:00";
+            display.classList.remove('urgent');
+            body.classList.add('time-up-background'); // 觸發背景閃爍
+            alert("時間到！休息一下！");
+        }
+
+        function resetTimerStyles() {
+            body.classList.remove('time-up-background');
+            display.classList.remove('urgent');
+            // 確保回到藍色背景
+            body.style.backgroundColor = "#007bff"; 
+        }
+
+        // ==========================
+        //  PART B: 氣象站邏輯
+        // ==========================
+        async function getWeather() {
+            const city = document.getElementById('cityInput').value;
+            const loading = document.getElementById('loadingText');
+            const currentSection = document.getElementById('currentSection');
+            const forecastGrid = document.getElementById('forecastGrid');
+
+            if (!city) { alert("請輸入城市名稱"); return; }
+
+            loading.style.display = 'block';
+            currentSection.style.display = 'none';
+            forecastGrid.innerHTML = '';
+
+            try {
+                // 1. 查經緯度
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=1&language=zh&format=json`;
+                const geoRes = await fetch(geoUrl);
+                const geoData = await geoRes.json();
+
+                if (!geoData.results) throw new Error("找不到城市");
+
+                const lat = geoData.results[0].latitude;
+                const lon = geoData.results[0].longitude;
+                const name = geoData.results[0].name;
+
+                // 2. 查天氣
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto`;
+                const weatherRes = await fetch(weatherUrl);
+                const weatherData = await weatherRes.json();
+
+                // 3. 顯示當前
+                document.getElementById('displayCity').textContent = name;
+                document.getElementById('currentTemp').textContent = weatherData.current_weather.temperature;
+                const info = getWeatherInfo(weatherData.current_weather.weathercode);
+                document.getElementById('currentDesc').textContent = info.desc;
+                document.getElementById('currentIcon').textContent = info.icon;
+                currentSection.style.display = 'block';
+
+                // 4. 顯示未來
+                const daily = weatherData.daily;
+                for(let i=1; i<6; i++) {
+                    if(!daily.time[i]) break;
+                    const date = daily.time[i].substring(5);
+                    const min = daily.temperature_2m_min[i];
+                    const max = daily.temperature_2m_max[i];
+                    const code = daily.weathercode[i];
+                    const dayInfo = getWeatherInfo(code);
+
+                    const div = document.createElement('div');
+                    div.className = 'forecast-item';
+                    div.innerHTML = `
+                        <div style="font-weight:bold; color:#007bff">${date}</div>
+                        <div style="font-size:1.5rem; margin:5px 0">${dayInfo.icon}</div>
+                        <div>${min}°-${max}°</div>
+                    `;
+                    forecastGrid.appendChild(div);
+                }
+
+            } catch(e) {
+                alert("查詢失敗：" + e.message);
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        function getWeatherInfo(code) {
+            if (code === 0) return { desc: "晴", icon: "☀️" };
+            if (code <= 3) return { desc: "多雲", icon: "☁️" };
+            if (code <= 48) return { desc: "霧", icon: "🌫️" };
+            if (code <= 67) return { desc: "雨", icon: "🌧️" };
+            if (code <= 77) return { desc: "雪", icon: "❄️" };
+            if (code <= 82) return { desc: "陣雨", icon: "🌦️" };
+            if (code <= 99) return { desc: "雷雨", icon: "⛈️" };
+            return { desc: "陰", icon: "🌥️" };
+        }
+
+        // 初始化
+        updateTimerDisplay();
+        getWeather(); // 預先載入一次天氣
+    </script>
+</body>
+</html>
